@@ -1,0 +1,13 @@
+# 원자료·개인 단위 데이터는 올리지 않음 (한국의료패널 이용 약관)
+KHP_sas/
+data/
+*.sas7bdat
+*.csv
+!results/*.csv
+
+# Python / Jupyter
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+.venv/
+.DS_Store
