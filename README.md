@@ -30,13 +30,13 @@
 
 | 모듈 | 기법 | 상태 |
 | --- | --- | --- |
-| 전처리 · 파생변수 | `src/clean.py` | 완료 (v1, 수정 필요 사항 있음) |
+| 전처리 · 파생변수 | `src/clean.py` | v2 완료 (검토 사항 반영) |
 | 기술통계 (표 1~3, 히트맵) | 집계 · 시각화 | 완료 (v1) |
-| 본 모델 | Gamma GLM(log) + OLS 비교, 평균 한계효과 | 예정 |
-| 연결 고리 | 로지스틱 회귀 (질환 ~ 체중군) | 예정 |
-| 보조 A | 패널 회귀 ΔBMI ~ 감량노력, PIDWON 클러스터 표준오차 | 예정 (기초 집계만 완료) |
+| 본 모델 | Gamma GLM(log) + OLS·Tweedie 비교, 평균 한계효과 → `02_main_model_glm` | 코드 완료, 실데이터 실행 대기 |
+| 연결 고리 | 로지스틱 회귀 (질환 ~ 체중군) → `02_main_model_glm` | 코드 완료, 실데이터 실행 대기 |
+| 보조 A | 패널 회귀 ΔBMI ~ 감량노력, PIDWON 클러스터 표준오차 → `03_aux_effort_panel` | 코드 완료, 실데이터 실행 대기 |
 | 보조 B | K-means (비만자 질환 패턴) | 예정 |
-| 보조 C | 공단부담 역추산 r = 0.60 / 0.649 / 0.70 | 예정 |
+| 보조 C | 공단부담 역추산 r = 0.60 / 0.649 / 0.70 → `02_main_model_glm` | 코드 완료, 실데이터 실행 대기 |
 
 ## 지금까지의 결과 (v1, 2024년 성인 8,946명, 비가중)
 
@@ -71,9 +71,11 @@ docs/        분석 결정 로그(decisions.md), 코드 검토 메모(review_v1.
 
 ```bash
 pip install -r requirements.txt
-# KHP_sas/ 폴더에 a_ind ~ f_ind .sas7bdat 파일을 넣은 뒤
-jupyter lab notebooks/01_preprocess_eda_v1.ipynb
+# 저장소 최상위에 KHP_sas/ 폴더를 만들고 a_ind ~ f_ind .sas7bdat 파일을 넣은 뒤
+jupyter lab   # notebooks/ 안의 노트북을 번호 순서대로 실행 (02, 03은 src/clean.py를 불러씀)
 ```
+
+02·03 노트북은 실제 데이터 구조를 흉내 낸 가상 데이터로 끝까지 실행되는 것만 확인했다. 결과 숫자는 실데이터로 실행한 뒤 `results/`에 저장된다.
 
 ## 한계 (계속 갱신)
 
