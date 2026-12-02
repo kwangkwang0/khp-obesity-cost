@@ -61,14 +61,21 @@
 ## 폴더 구조
 
 ```
-notebooks/   분석 노트북 (번호 순서대로 실행)
+notebooks/   분석 노트북 (번호 순서대로 실행, 코랩·로컬 겸용)
+             00_data_check · 01_cleaning · 02_main_model_glm · 03_aux_effort_panel
+             (01_preprocess_eda_v1 은 팀원 초기 작업본, 기술통계 참고용)
 src/         공통 전처리 함수
 results/     그림·집계표 (개인 단위 데이터 제외)
-docs/        분석 결정 로그(decisions.md), 코드 검토 메모(review_v1.md)
+docs/        preprocessing_summary.md (전처리 요약, 코드 없이 읽기)
+             judgments.md (데이터를 보고 팀이 직접 내린 판단과 근거)
+             decisions.md (전체 결정 한 줄 목록) · review_v1.md (v1 코드 검토)
 ```
 
 ## 재현 방법
 
+**코랩:** 파일 → 노트북 열기 → GitHub 탭에서 `kwangkwang0/khp-obesity-cost` 검색 → 노트북 선택. 첫 셀이 드라이브 연결과 저장소 받기를 처리한다.
+
+**로컬:**
 ```bash
 pip install -r requirements.txt
 # 저장소 최상위에 KHP_sas/ 폴더를 만들고 a_ind ~ f_ind .sas7bdat 파일을 넣은 뒤
