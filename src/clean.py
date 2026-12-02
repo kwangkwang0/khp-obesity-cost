@@ -8,6 +8,7 @@ v1 대비 변경점
   (원표본 가중치가 필요한 분석은 keep_new_sample=False)
 - 파생변수 추가: 의료급여 여부, 소득 5분위, 감량노력·규칙적 운동 더미, log 본인부담금
 - 모든 단계에서 .copy() 사용 (SettingWithCopyWarning 제거)
+- (12/02) BMI 타당성 범위 12~60 밖 제외, 질환 무응답 플래그, 균등화 소득(가구총소득/√가구원수) 5분위, 99% 캡 본인부담금
 
 연도 표기는 코드북(연간데이터 기준연도)을 따름: a=2019 … f=2024.
 """
@@ -43,6 +44,9 @@ MED_COLS = ['OUGUN', 'INGUN', 'ERGUN', 'OUOOP_1', 'OUOOP_2', 'INOOP', 'EROOP']
 BMI_BINS = [0, 18.5, 23, 25, 30, 100]
 BMI_LABELS = ['저체중', '정상', '비만전단계', '1단계비만', '고도비만(30+)']
 
+# BMI 타당성 범위 (IQR 아님: 고도비만이 연구 대상이라 분포 기준으로 자르지 않음)
+BMI_VALID = (12, 60)
+
 # HEALTH_INS 코드 (코드북): 1~4 건강보험, 5·6 의료급여, 7 국가유공자, 8 미가입
 HEALTH_INS_NHI = [1, 2, 3, 4]
 
@@ -60,6 +64,9 @@ def clean_khp(df, year, keep_new_sample=True):
     """
     use_cols = [c for c in COMMON_COLS if c in df.columns]
     sub = df[use_cols].copy()
+
+    # 가구원 수: 미성년자 포함 전체 응답 가구원 (성인 필터 전에 계산)
+    hh_size = df[df['SEX'].notna()].groupby('HHID')['PIDWON'].count()
 
     # 응답자: 응답값이 있는 사람 (가중치만 있고 응답이 없는 사람 제외)
     sub = sub[sub['SEX'].notna()].copy()
@@ -86,6 +93,7 @@ def clean_khp(df, year, keep_new_sample=True):
 
     # 파생 ①: BMI, 체중군
     sub['BMI'] = sub['WT'] / (sub['HT'] / 100) ** 2
+    sub = sub[sub['BMI'].between(*BMI_VALID)].copy()
     sub['체중군'] = pd.cut(sub['BMI'], bins=BMI_BINS, labels=BMI_LABELS, right=False)
     sub['비만여부'] = (sub['BMI'] >= 25).astype(int)
 
@@ -93,6 +101,7 @@ def clean_khp(df, year, keep_new_sample=True):
     diseases = DISEASES_9 + (['CD1_DYS'] if 'CD1_DYS' in sub.columns else [])
     for d in diseases:
         sub[d] = sub[d].map({1: 1, 2: 0})
+    sub['질환_무응답'] = sub[diseases].isna().any(axis=1).astype(int)
     sub['복합만성질환_수'] = sub[DISEASES_9].sum(axis=1, min_count=len(DISEASES_9))
     if 'CD1_DYS' in sub.columns:
         sub['복합만성질환_10종'] = sub['복합만성질환_수'] + sub['CD1_DYS']
@@ -100,11 +109,14 @@ def clean_khp(df, year, keep_new_sample=True):
     # 파생 ③: 본인부담금(원), 의료이용 건수
     sub['총본인부담금'] = sub[['OUOOP_1', 'OUOOP_2', 'INOOP', 'EROOP']].sum(axis=1)
     sub['log_본인부담금'] = np.log1p(sub['총본인부담금'])
+    sub['총본인부담금_캡'] = sub['총본인부담금'].clip(upper=sub['총본인부담금'].quantile(0.99))
     sub['총의료이용건수'] = sub[['OUGUN', 'INGUN', 'ERGUN']].sum(axis=1)
 
     # 파생 ④: 통제·보조 변수
     sub['의료급여'] = (~sub['HEALTH_INS'].isin(HEALTH_INS_NHI)).astype(int)
-    sub['소득분위'] = pd.qcut(sub['H_INC_TOT'].rank(method='first'), 5, labels=[1, 2, 3, 4, 5])
+    sub['가구원수'] = sub['HHID'].map(hh_size)
+    sub['균등화소득'] = sub['H_INC_TOT'] / np.sqrt(sub['가구원수'])
+    sub['소득분위'] = pd.qcut(sub['균등화소득'].rank(method='first'), 5, labels=[1, 2, 3, 4, 5])
     sub['감량노력'] = np.where(sub['WTMG'].isna(), np.nan, (sub['WTMG'] == 1).astype(float))
     if 'P1' in sub.columns:
         sub['규칙운동'] = sub['P1'].map({1: 1, 2: 0})
