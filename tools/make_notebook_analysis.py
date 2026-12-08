@@ -12,14 +12,16 @@ cells = [
 
 | 단계 | 내용 | 방법 |
 | --- | --- | --- |
-| 1 | 2024년 분석 데이터 | `src/clean.py` (전처리 최종본) |
-| 2 | 연령대 × 체중군별 주요 질환 **유병률** | groupby 평균 → 그룹 막대그래프 |
-| 3 | 연령대 × 체중군별 연간 본인부담금 | groupby 중앙값 → 그룹 막대그래프 |
-| 4 | 1인당 초과 본인부담금 | OLS 회귀 (연령대·성별·소득분위 통제), 계수 = 원 |
+| 1 | 분석 데이터: 그래프용 2024년 · 회귀용 6개년 통합 | `src/clean.py` (전처리 최종본) |
+| 2 | 연령대 × 체중군별 주요 질환 **유병률** (2024) | groupby 평균 → 그룹 막대그래프 |
+| 3 | 연령대 × 체중군별 연간 본인부담금 (2024) | groupby 중앙값 → 그룹 막대그래프 |
+| 4 | 1인당 초과 본인부담금 (6개년 통합) | OLS 회귀 (연령대·성별·소득분위·연도 통제, 개인 단위 클러스터 표준오차), 계수 = 원 |
 | 5 | 초과 공단부담금 | 초과 본인부담 × 0.649 / 0.351 (2024 건강보험 보장률 64.9%) |
 | 6 | 마운자로 급여 손익분기 | 감량 효과(임상) × 체중군 간 공단부담 차이 vs 약값 |
 
-결정 근거: `docs/decisions.md` (12/08 분석 범위 축소)
+결정 근거: `docs/decisions.md` (12/08 분석 범위 축소, 12/09 그래프 2024 · 회귀 6개년 통합)
+- 그래프는 **최신 실태**를 보여주는 용도라 2024년만 쓴다 (고지혈증 포함, 금액 시점 일치, 1명 = 1번)
+- 의료비 회귀는 편차가 커서 **추정 정밀도**를 위해 6개년(2019~2024)을 합친다
 '''),
 ('markdown', SETUP_MD), ('code', SETUP), ('markdown', LOAD_MD), ('code', LOAD),
 ('markdown', '''
@@ -41,16 +43,27 @@ plt.rcParams['axes.unicode_minus'] = False
 os.makedirs('results', exist_ok=True)
 '''),
 ('markdown', '''
-## 1. 2024년 분석 데이터
-전처리 최종본(`src/clean.py`)을 2024년에 적용한다. 그래프(2·3)는 성인 전체, 회귀·공단부담(4~6)은 건강보험 가입자(의료급여·국가유공자 제외).
+## 1. 분석 데이터
+- 그래프(2·3): 2024년 성인 전체
+- 회귀·공단부담·시나리오(4~6): 2019~2024년 6개년 통합, 건강보험 가입자(의료급여·국가유공자 제외).
+  같은 사람이 여러 해 들어가므로 건수와 명수가 다르다.
 '''),
 ('code', '''
 from src.clean import clean_khp, BMI_LABELS
 
-d = clean_khp(raw[2024], 2024)
+clean = {y: clean_khp(r, y) for y, r in raw.items()}
 AGE_LABELS = ['청년층(19~39세)', '중장년층(40~64세)', '노년층(65세+)']
-nhi = d[d['의료급여'] == 0].copy()
-print(f'2024 성인 분석 대상: {len(d):,}명 / 건강보험 가입자: {len(nhi):,}명')
+
+# 그래프용: 2024년
+d = clean[2024]
+
+# 회귀용: 6개년 통합, 건강보험 가입자, 모형 변수 결측 제거(클러스터 묶음과 행 일치)
+pooled = pd.concat(clean.values(), ignore_index=True)
+pooled = pooled[pooled['의료급여'] == 0].copy()
+pooled = pooled.dropna(subset=['총본인부담금', '체중군', '연령대', 'SEX', '소득분위', 'YEAR', 'PIDWON']).copy()
+
+print(f'그래프용 2024 성인: {len(d):,}명')
+print(f"회귀용 6개년 통합: {len(pooled):,}건 / {pooled['PIDWON'].nunique():,}명")
 pd.crosstab(d['연령대'], d['체중군']).reindex(columns=BMI_LABELS)
 '''),
 ('markdown', '''
@@ -99,15 +112,18 @@ ax.grid(axis='y', linestyle='--', alpha=0.5)
 plt.tight_layout(); plt.savefig('results/fig2_cost_by_age_weight.png', dpi=300); plt.show()
 '''),
 ('markdown', '''
-## 4. 1인당 초과 본인부담금 (OLS 회귀)
-본인부담금 ~ 체중군(기준: 정상) + 연령대 + 성별 + 소득분위. 계수가 "같은 연령대·성별·소득이면 정상체중보다 연간 몇 원 더 쓰는가"이다.
-의료비는 편차가 커서 강건 표준오차(HC1)를 쓴다. **p ≥ 0.05인 체중군은 통계적으로 확인되지 않은 차이로 해석한다.**
+## 4. 1인당 초과 본인부담금 (OLS 회귀, 6개년 통합)
+본인부담금 ~ 체중군(기준: 정상) + 연령대 + 성별 + 소득분위 + 연도.
+계수 = "같은 연령대·성별·소득·연도이면 정상체중보다 연간 몇 원 더 쓰는가".
+- 연도 더미(C(YEAR)): 해마다 다른 의료비 수준(물가·수가 변화)을 걸러낸다
+- 개인 단위 클러스터 표준오차: 같은 사람이 여러 해 반복되므로, 반복 응답을 독립된 사람으로 세지 않도록 보정한다
+- **p ≥ 0.05인 체중군은 통계적으로 확인되지 않은 차이로 해석한다.**
 '''),
 ('code', '''
 import statsmodels.formula.api as smf
 
-ols = smf.ols('총본인부담금 ~ C(체중군, Treatment("정상")) + C(연령대) + C(SEX) + C(소득분위)',
-              data=nhi).fit(cov_type='HC1')
+ols = smf.ols('총본인부담금 ~ C(체중군, Treatment("정상")) + C(연령대) + C(SEX) + C(소득분위) + C(YEAR)',
+              data=pooled).fit(cov_type='cluster', cov_kwds={'groups': pooled['PIDWON']})
 coef = ols.params.filter(like='체중군')
 ci = ols.conf_int().loc[coef.index]
 excess = pd.DataFrame({'초과 본인부담(원)': coef, '95% 하한': ci[0], '95% 상한': ci[1],
@@ -126,7 +142,7 @@ excess.round({'p값': 4}).round(0)
 R = 0.649
 excess['초과 공단부담(원)'] = excess['초과 본인부담(원)'] * R / (1 - R)
 excess['초과 총진료비(원)'] = excess['초과 본인부담(원)'] / (1 - R)
-excess.round(0).to_csv('results/table_excess_cost_2024.csv', encoding='utf-8-sig')
+excess.round(0).to_csv('results/table_excess_cost_pooled.csv', encoding='utf-8-sig')
 excess[['초과 본인부담(원)', '초과 공단부담(원)', '초과 총진료비(원)', 'p값', '유의(p<0.05)']].round({'p값': 4}).round(0)
 '''),
 ('markdown', '''
@@ -168,7 +184,7 @@ scen.round(1)
 ('markdown', '''
 ## 7. 결과 요약 (실행 후 채움)
 - 질환 유병률: 같은 연령대 안에서 체중군이 높을수록 고혈압·당뇨·고지혈증·무릎관절증 유병률이 (증가 / 일정하지 않음)
-- 초과 본인부담(OLS): 1단계 비만 ○원 (p=○), 고도비만 ○원 (p=○)
+- 초과 본인부담(OLS, 6개년 통합 ○건/○명): 1단계 비만 ○원 (p=○), 고도비만 ○원 (p=○)
 - 초과 공단부담(64.9%): 1단계 ○원, 고도비만 ○원
 - 마운자로 손익분기: 고도→1단계 감량 시 연 ○원 절감 → 약값 대비 손익분기 지원율 ○~○%
 '''),
