@@ -33,8 +33,9 @@
 | 전처리 · 파생변수 | `src/clean.py` | v2 완료 (검토 사항 반영) |
 | 기술통계 (표 1~3, 히트맵) | 집계 · 시각화 | 완료 (v1) |
 | 본 모델 | Gamma GLM(log) + OLS·Tweedie 비교, 평균 한계효과 → `02_main_model_glm` | 코드 완료, 실데이터 실행 대기 |
-| 연결 고리 | 로지스틱 회귀 (질환 ~ 체중군) → `02_main_model_glm` | 코드 완료, 실데이터 실행 대기 |
-| 보조 A | 패널 회귀 ΔBMI ~ 감량노력, PIDWON 클러스터 표준오차 → `03_aux_effort_panel` | 코드 완료, 실데이터 실행 대기 |
+| 본 모델 보강 | 6개년 통합 Gamma GLM(클러스터 SE), 10세 연령 통제, 연령대별 모형, 민감도 4종 → `04_main_model_extended` | 코드 완료, 실데이터 실행 대기 |
+| 연결 고리 | 질환 오즈비(2024, 95% CI) → `04_main_model_extended` | 코드 완료, 실데이터 실행 대기 |
+| 보조 A | 패널 회귀 ΔBMI ~ 감량노력 → `03_aux_effort_panel` | 발표 범위에서 제외 (12/08) |
 | 보조 B | K-means (비만자 질환 패턴) | 예정 |
 | 보조 C | 공단부담 역추산 r = 0.60 / 0.649 / 0.70 → `02_main_model_glm` | 코드 완료, 실데이터 실행 대기 |
 
@@ -62,7 +63,8 @@
 
 ```
 notebooks/   분석 노트북 (번호 순서대로 실행, 코랩·로컬 겸용)
-             00_data_check · 01_cleaning · 02_main_model_glm · 03_aux_effort_panel
+             00_data_check · 01_cleaning · 02_main_model_glm(2024 단년) · 04_main_model_extended(본 결과)
+             03_aux_effort_panel 은 발표 범위에서 제외(참고용)
              (01_preprocess_eda_v1 은 팀원 초기 작업본, 기술통계 참고용)
 src/         공통 전처리 함수
 results/     그림·집계표 (개인 단위 데이터 제외)
