@@ -2,7 +2,6 @@ pandas
 numpy
 scipy
 statsmodels
-scikit-learn
 seaborn
 matplotlib
 jupyterlab
