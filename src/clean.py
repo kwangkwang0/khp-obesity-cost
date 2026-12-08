@@ -1,6 +1,6 @@
 """한국의료패널(KHP) 가구원(IND) 연간데이터 공통 전처리 (v2).
 
-v1(팀원, notebooks/01_preprocess_eda_v1.ipynb)의 clean_khp()를 바탕으로 docs/review_v1.md 지적 사항을 반영.
+팀원 초기 버전(v1)의 clean_khp()를 바탕으로 검토 의견을 반영한 전처리 최종본. 판단 근거는 docs/judgments.md.
 
 v1 대비 변경점
 - 질환 결측을 0(없음)으로 바꾸지 않고 NaN으로 유지 → 가짜 신규 발생 방지
@@ -9,6 +9,7 @@ v1 대비 변경점
 - 파생변수 추가: 의료급여 여부, 소득 5분위, 감량노력·규칙적 운동 더미, log 본인부담금
 - 모든 단계에서 .copy() 사용 (SettingWithCopyWarning 제거)
 - (12/02) BMI 타당성 범위 12~60 밖 제외, 질환 무응답 플래그, 균등화 소득(가구총소득/√가구원수) 5분위, 99% 캡 본인부담금
+- (12/09) 패널 짝 함수(make_pairs) 삭제: 종단 보조 분석을 발표 범위에서 제외
 
 연도 표기는 코드북(연간데이터 기준연도)을 따름: a=2019 … f=2024.
 """
@@ -124,18 +125,3 @@ def clean_khp(df, year, keep_new_sample=True):
                         labels=['청년층(19~39세)', '중장년층(40~64세)', '노년층(65세+)'])
     return sub
 
-
-def make_pairs(clean_by_year):
-    """연속된 두 해를 PIDWON으로 묶어 쌓는다. 같은 사람이 여러 쌍에 들어가므로
-    회귀 시 PIDWON 클러스터 표준오차를 쓴다."""
-    years = sorted(clean_by_year)
-    pairs = []
-    for y0, y1 in zip(years[:-1], years[1:]):
-        m = pd.merge(clean_by_year[y0], clean_by_year[y1], on='PIDWON',
-                     how='inner', suffixes=('_전년', '_당해'))
-        m['구간'] = f'{y0}->{y1}'
-        m['BMI_변화'] = m['BMI_당해'] - m['BMI_전년']
-        m['질환수_변화'] = m['복합만성질환_수_당해'] - m['복합만성질환_수_전년']
-        m['의료비_변화'] = m['총본인부담금_당해'] - m['총본인부담금_전년']
-        pairs.append(m)
-    return pd.concat(pairs, ignore_index=True)
